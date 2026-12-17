@@ -1,0 +1,348 @@
+{
+  "info": {
+    "name": "PromptPulse TP3",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://localhost:8080"
+    }
+  ],
+  "item": [
+    {
+      "name": "1. REST",
+      "item": [
+        {
+          "name": "Hello",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/hello",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "hello"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Echo (@RequestParam)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/echo?message=Bonjour",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "echo"
+              ],
+              "query": [
+                {
+                  "key": "message",
+                  "value": "Bonjour"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ingénieurs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/engineers",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "engineers"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Modèles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/models",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "models"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Quota de l'ingénieur 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/engineers/1/quota",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "engineers",
+                "1",
+                "quota"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Usages de l'ingénieur 1",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/usages?engineerId=1",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "usages"
+              ],
+              "query": [
+                {
+                  "key": "engineerId",
+                  "value": "1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Ajouter un usage (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/usages",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "usages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"engineerId\": 2,\n  \"modelId\": 1,\n  \"inputTokens\": 1000,\n  \"outputTokens\": 500,\n  \"purpose\": \"Test du quota\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Erreurs",
+      "item": [
+        {
+          "name": "Tokens négatifs (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/usages",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "usages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"engineerId\": 1,\n  \"modelId\": 1,\n  \"inputTokens\": -5,\n  \"outputTokens\": 500,\n  \"purpose\": \"Test du quota\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ingénieur inactif (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/usages",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "usages"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"engineerId\": 3,\n  \"modelId\": 1,\n  \"inputTokens\": 10,\n  \"outputTokens\": 10,\n  \"purpose\": \"Test du quota\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Ingénieur inconnu (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/engineers/99/quota",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "engineers",
+                "99",
+                "quota"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Assistant",
+      "item": [
+        {
+          "name": "MCP : tokens d'Alex Martin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/ai/ask",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "ask"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Combien de tokens Alex Martin a-t-il consommés ce mois-ci ?\",\n  \"conversationId\": \"session-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Mémoire : question de suivi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base}}/api/ai/ask",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "ask"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"question\": \"Et combien lui en reste-t-il ?\",\n  \"conversationId\": \"session-1\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Streaming (SSE)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base}}/api/ai/stream?question=Explique en trois phrases à quoi sert une base de données.&conversationId=session-2",
+              "host": [
+                "{{base}}"
+              ],
+              "path": [
+                "api",
+                "ai",
+                "stream"
+              ],
+              "query": [
+                {
+                  "key": "question",
+                  "value": "Explique en trois phrases à quoi sert une base de données."
+                },
+                {
+                  "key": "conversationId",
+                  "value": "session-2"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

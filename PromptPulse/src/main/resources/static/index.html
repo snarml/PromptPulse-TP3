@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PromptPulse</title>
+<style>
+  :root { --ink:#13272b; --muted:#5a7074; --teal:#00796b; --tint:#e3f0ed; --line:#cddbdb; --bg:#f5faf9; --warn:#9a5b00; --bad:#b3261e; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:16px/1.5 "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:20px 28px 12px; display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; }
+  h1 { margin:0; font-size:28px; letter-spacing:-.5px; } h1 span { color:var(--teal); }
+  header p { margin:0; color:var(--muted); }
+  main { display:grid; grid-template-columns:minmax(300px,2fr) minmax(0,3fr); gap:24px; padding:12px 28px 28px; align-items:start; }
+  @media (max-width:820px) { main { grid-template-columns:minmax(0,1fr); } }
+  section { background:#fff; border:1px solid var(--line); border-radius:8px; padding:18px; }
+  h2 { margin:0 0 12px; font-size:18px; }
+  .eng { padding:12px 0; border-top:1px solid var(--line); } .eng:first-child { border:0; padding-top:0; }
+  .row { display:flex; justify-content:space-between; gap:8px; }
+  .bar { height:8px; background:var(--tint); border-radius:4px; margin:6px 0; overflow:hidden; }
+  .bar i { display:block; height:100%; background:var(--teal); }
+  small { color:var(--muted); font-size:14px; } .near { color:var(--warn); } .over { color:var(--bad); }
+  .tools { display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:12px; }
+  label { font-size:14px; color:var(--muted); display:block; }
+  input, select, button { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); }
+  button { background:var(--teal); border-color:var(--teal); color:#fff; cursor:pointer; }
+  button.alt { background:#fff; color:var(--teal); } button:disabled { opacity:.5; cursor:wait; }
+  :focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+  #log { height:270px; overflow:auto; border:1px solid var(--line); border-radius:6px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:85%; padding:8px 12px; border-radius:8px; white-space:pre-wrap; overflow-wrap:anywhere; }
+  .user { align-self:flex-end; background:var(--teal); color:#fff; } .bot { align-self:flex-start; background:var(--tint); }
+  .error { align-self:flex-start; color:var(--bad); border:1px solid var(--bad); }
+  form { display:flex; gap:8px; margin-top:12px; } form input { flex:1; min-width:0; }
+  #info { display:block; min-height:22px; margin-top:8px; }
+</style>
+</head>
+<body>
+<header><h1>Prompt<span>Pulse</span></h1><p>Suivi des tokens et assistant IA local</p></header>
+<main>
+  <section>
+    <div class="row" style="align-items:center;margin-bottom:14px"><h2 style="margin:0">Quotas du mois</h2><button class="alt" id="refresh" type="button">Actualiser</button></div>
+    <div id="engineers"></div>
+  </section>
+  <section>
+    <h2>Assistant</h2>
+    <div class="tools">
+      <div><label for="conv">conversationId</label><input id="conv" size="14"></div>
+      <button class="alt" id="newConv" type="button">Nouvelle conversation</button>
+      <div><label for="mode">Mode de réponse</label>
+        <select id="mode"><option value="stream">Streaming (GET /api/ai/stream)</option><option value="ask">Complète (POST /api/ai/ask)</option></select></div>
+    </div>
+    <div id="log" aria-live="polite"></div>
+    <form id="form"><input id="question" aria-label="Votre question" placeholder="Combien de tokens Alex Martin a-t-il consommés ce mois-ci ?" required autocomplete="off"><button id="send">Envoyer</button></form>
+    <small id="info"></small>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const nf = new Intl.NumberFormat('fr-FR');
+
+async function json(url, options) {
+  const res = await fetch(url, options);
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || 'Erreur HTTP ' + res.status);
+  return body;
+}
+
+async function loadQuotas() {
+  const box = $('engineers');
+  try {
+    const engineers = await json('/api/engineers');
+    const quotas = await Promise.all(engineers.map(e => json(`/api/engineers/${e.id}/quota`)));
+    box.replaceChildren(...quotas.map((q, i) => {
+      const div = document.createElement('div'); div.className = 'eng';
+      const cls = { 'Near limit': 'near', 'Limit reached': 'over' }[q.status] || '';
+      div.innerHTML = `<div class="row"><strong></strong><span class="${cls}"></span></div>
+        <div class="bar"><i style="width:${Math.min(100, q.usagePercent)}%"></i></div><small></small>`;
+      div.querySelector('strong').textContent = q.fullName + (engineers[i].active ? '' : ' (inactif)');
+      div.querySelector('span').textContent = q.status;
+      div.querySelector('small').textContent =
+        `${nf.format(q.usedTokens)} / ${nf.format(q.monthlyQuota)} tokens, reste ${nf.format(q.remainingTokens)}`;
+      return div;
+    }));
+  } catch (e) { box.textContent = e.message; }
+}
+
+function add(kind, text = '') {
+  const div = document.createElement('div'); div.className = 'msg ' + kind; div.textContent = text;
+  $('log').append(div); $('log').scrollTop = $('log').scrollHeight; return div;
+}
+
+// Lit le flux SSE : un événement se termine par une ligne vide, son texte suit « data: ».
+async function streamAnswer(question, conversationId, onChunk) {
+  const res = await fetch('/api/ai/stream?' + new URLSearchParams({ question, conversationId }));
+  if (!res.ok) throw new Error((await res.json()).error);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let buffer = '';
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return;
+    buffer += value;
+    const events = buffer.split('\n\n'); buffer = events.pop();
+    for (const event of events) {
+      onChunk(event.split('\n').filter(l => l.startsWith('data:'))
+        .map(l => l.slice(5).replace(/^ /, '')).join('\n'));
+    }
+  }
+}
+
+$('form').addEventListener('submit', async event => {
+  event.preventDefault();
+  const question = $('question').value.trim(), conversationId = $('conv').value.trim();
+  if (!question || !conversationId) return;
+  add('user', question); $('question').value = ''; $('send').disabled = true; $('info').textContent = 'Le modèle répond…';
+  const bubble = add('bot', '…'), start = performance.now(), sec = t => ((t - start) / 1000).toFixed(1) + ' s';
+  try {
+    if ($('mode').value === 'ask') {
+      const body = await json('/api/ai/ask', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question, conversationId }) });
+      bubble.textContent = body.answer;
+      $('info').textContent = `Réponse complète reçue en une fois après ${sec(performance.now())}`;
+    } else {
+      let chunks = 0, first;
+      await streamAnswer(question, conversationId, text => {
+        if (!chunks++) { first = performance.now(); bubble.textContent = ''; }
+        bubble.textContent += text; $('log').scrollTop = $('log').scrollHeight;
+      });
+      $('info').textContent = chunks
+        ? `${chunks} fragments : premier après ${sec(first)}, fin après ${sec(performance.now())}` : 'Réponse vide';
+    }
+  } catch (e) { bubble.className = 'msg error'; bubble.textContent = e.message; $('info').textContent = ''; }
+  $('send').disabled = false; $('question').focus({ preventScroll: true });
+});
+
+const newConversation = () => { $('conv').value = 'conv-' + Math.random().toString(36).slice(2, 7); $('log').replaceChildren(); $('info').textContent = ''; };
+$('newConv').addEventListener('click', newConversation);
+$('refresh').addEventListener('click', loadQuotas);
+newConversation(); loadQuotas();
+</script>
+</body>
+</html>
